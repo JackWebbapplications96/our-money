@@ -5,6 +5,9 @@
   });
   let session = null;
   const CATS = ["Housing", "Bills & utilities", "Food", "Transport", "Pets", "Insurance", "Subscriptions", "Finance & repayments", "Saving & investing", "Other"];
+  const TYPE_BY_CAT = { "Housing": "need", "Bills & utilities": "need", "Food": "need", "Transport": "need", "Pets": "need", "Insurance": "need", "Finance & repayments": "need", "Subscriptions": "want", "Other": "want", "Saving & investing": "save" };
+  const billType = (b) => b.type || TYPE_BY_CAT[b.category] || "want";
+  const TYPE_LABEL = { need: "Need", want: "Want", save: "Saving" };
   const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
   let state = null;
@@ -124,7 +127,7 @@
   })();
   function openBill(b) {
     editing = b;
-    $("bName").value = b.name; $("bAmt").value = b.amount; $("bCat").value = b.category || "Other";
+    $("bName").value = b.name; $("bAmt").value = b.amount; $("bCat").value = b.category || "Other"; $("bType").value = b.type || "";
     $("bEndMonth").value = b.lastMonth ? b.lastMonth.slice(5, 7) : "";
     $("bEndYear").value = b.lastMonth ? b.lastMonth.slice(0, 4) : String(sel.y);
     $("bEndYear").disabled = !b.lastMonth;
@@ -140,7 +143,7 @@
     if (!name || isNaN(amt)) return;
     const m = $("bEndMonth").value;
     closeBill();
-    change(() => { b.name = name; b.amount = amt; b.category = $("bCat").value; b.lastMonth = m ? `${$("bEndYear").value}-${m}` : null; });
+    change(() => { b.name = name; b.amount = amt; b.category = $("bCat").value; b.type = $("bType").value || null; b.lastMonth = m ? `${$("bEndYear").value}-${m}` : null; });
   });
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeBill(); });
 
@@ -306,6 +309,83 @@
     });
   }
 
+  // ---- insights
+  const RULES = { "50/30/20": [50, 30, 20], "60/20/20": [60, 20, 20], "70/20/10": [70, 20, 10] };
+  function splitFor(y, m) {
+    const k = key(y, m), T = monthTotals(y, m);
+    const live = state.bills.filter(b => b.counted && (!b.lastMonth || b.lastMonth >= k));
+    const items = { need: [], want: [], save: [] };
+    live.forEach(b => items[billType(b)].push([b.name, +b.amount]));
+    if (T.spend) items.want.push(["Spending money", T.spend]);
+    oneOffsFor(y, m).forEach(o => items.want.push([o.name, +o.amount]));
+    if (T.left > 0) items.save.push(["Left over (goals and spare)", T.left]);
+    const sum = (a) => a.reduce((t, x) => t + x[1], 0);
+    return { T, items, need: sum(items.need), want: sum(items.want), save: sum(items.save) };
+  }
+  function renderInsights(T) {
+    const mName = MONTHS[sel.m - 1];
+    const S = splitFor(sel.y, sel.m), base = Math.max(1, S.T.inc);
+    const tgt = RULES[state.rule] || RULES["50/30/20"];
+    $("ruleSel").value = state.rule;
+    $("insMonth").textContent = mName;
+    // stacked bar
+    const bar = $("ruleBar"); bar.innerHTML = "";
+    [["need", S.need], ["want", S.want], ["save", Math.max(0, S.save)]].forEach(([t, v]) => {
+      const seg = el("div", "seg " + t); seg.style.width = `${Math.max(0, v / base * 100)}%`; bar.appendChild(seg);
+    });
+    const marks = $("ruleMarks"); marks.innerHTML = "";
+    let acc = 0; tgt.slice(0, 2).forEach(p => { acc += p; const mk = el("div", "mark"); mk.style.left = `${acc}%`; marks.appendChild(mk); });
+    // tiles
+    const tiles = $("ruleTiles"); tiles.innerHTML = "";
+    [["need", "Needs", S.need, tgt[0], "Mortgage, bills, food, insurance, car"], ["want", "Wants", S.want, tgt[1], "Spending money, subscriptions, one-offs"], ["save", "Savings", S.save, tgt[2], "Saving bills plus what's left over"]].forEach(([t, label, v, target, eg]) => {
+      const pct = v / base * 100, diff = pct - target;
+      const good = t === "save" ? diff >= -2 : diff <= 2;
+      const tile = el("div", "rtile " + t);
+      const head = el("div", "rhead"); head.append(el("span", "rlabel", label), el("span", "pill " + (good ? "ok" : "warn"),
+        Math.abs(diff) <= 2 ? "On target" : t === "save" ? (diff > 0 ? `${Math.round(diff)}% ahead` : `${Math.round(-diff)}% short`) : diff > 0 ? `${Math.round(diff)}% over` : `${Math.round(-diff)}% under`));
+      tile.append(head, el("div", "rpct num", `${Math.round(pct)}%`), el("div", "rsub num", `${gbp(v, 0)} · aim for ${target}%`));
+      const top = S.items[t].slice().sort((a, b) => b[1] - a[1]).slice(0, 3);
+      const ul = el("div", "rtop"); top.forEach(([n, a]) => { const r = el("div"); r.append(el("span", null, n), el("span", "num", gbp(a, 0))); ul.appendChild(r); });
+      if (!top.length) ul.appendChild(el("div", "empty", "Nothing here this month."));
+      tile.append(ul); tiles.appendChild(tile);
+    });
+    $("ruleNote").textContent = `Percentages are of the ${gbp(S.T.inc, 0)} you count as money in for ${mName}. What's left over counts as saving, because it goes to your goals or stays spare.`;
+
+    // sole bill payer
+    $("soleToggle").checked = !!state.solePayer;
+    const box = $("soleBox"); box.innerHTML = ""; box.hidden = !state.solePayer;
+    if (state.solePayer) {
+      const k = key(sel.y, sel.m);
+      const mine = state.incomes.filter(i => i.auto === "salary").reduce((t, i) => t + amountFor(i, k), 0)
+        + extrasFor(sel.y, sel.m).filter(o => o.counted !== false).reduce((t, o) => t + +o.amount, 0);
+      const others = Math.max(0, S.T.inc - mine);
+      const bills = S.T.bills, essentials = S.need, core = bills + S.T.spend;
+      const row = (label, value, sub) => { const d = el("div", "srow"); const l = el("div"); l.append(el("span", null, label)); if (sub) l.appendChild(el("small", null, sub)); d.append(l, el("b", "num", value)); return d; };
+      box.append(
+        row("Your pay this month", gbp(mine, 0), "Salary plus any one-off income"),
+        row("Bills take", `${Math.round(bills / Math.max(1, mine) * 100)}%`, `${gbp(bills, 0)} of your pay`),
+        row("Bills and spending money take", `${Math.round(core / Math.max(1, mine) * 100)}%`, `${gbp(core, 0)} of your pay`),
+        row("Other money in", gbp(others, 0), others ? "Helps, but the bills don't depend on it" : "Everything comes from your pay"),
+      );
+      const net = el("div", "safety");
+      net.append(el("h3", null, "Safety net"),
+        el("p", null, `If your pay stopped, the household would need about ${gbp(essentials, 0)} a month for the essentials (needs only), or ${gbp(core, 0)} to carry on as now.`));
+      const grid = el("div", "sgrid");
+      [["3 months of essentials", essentials * 3], ["6 months of essentials", essentials * 6]].forEach(([l, v]) => { const c = el("div", "split"); c.append(el("span", null, l), el("b", "num", gbp(v, 0))); grid.appendChild(c); });
+      net.appendChild(grid);
+      const has = state.goals.some(g => /emergency/i.test(g.name));
+      if (!has) {
+        const b = el("button", "add", `+ Add a ${gbp(essentials * 3, 0)} emergency fund goal`);
+        b.onclick = () => change(() => { state.goals.push({ id: uid(), name: "Emergency fund", kind: "save", target: Math.round(essentials * 3), saved: 0, log: [] }); });
+        net.appendChild(b);
+      } else net.appendChild(el("p", "hint", "You already have an emergency fund goal. Use ↑ in Savings goals to change where it sits."));
+      net.appendChild(el("p", "hint", "Life and income protection insurance are also worth checking when one income pays for everything."));
+      box.appendChild(net);
+    }
+  }
+  $("ruleSel").addEventListener("change", e => change(() => { state.rule = e.target.value; }));
+  $("soleToggle").addEventListener("change", e => change(() => { state.solePayer = e.target.checked; }));
+
   // ---- render
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
@@ -408,6 +488,7 @@
     $("sumOne").textContent = ones.length ? gbp(T.ones, 0) : "";
 
     renderGoals(T);
+    renderInsights(T);
     // year strip
     const start = { y: +state.start.slice(0, 4), m: +state.start.slice(5, 7) };
     const months = Array.from({ length: 12 }, (_, i) => addMonths(start.y, start.m, i));
@@ -466,7 +547,7 @@
   const show = (id) => ["login", "start", "main"].forEach(x => { $(x).hidden = x !== id; });
   function useState(s) {
     state = s; state.start ||= key(sel.y, sel.m);
-    state.incomes ||= []; state.bills ||= []; state.oneoffs ||= []; state.extras ||= []; state.goals ||= []; if (state.savePct == null) state.savePct = 75;
+    state.incomes ||= []; state.bills ||= []; state.oneoffs ||= []; state.extras ||= []; state.goals ||= []; if (state.savePct == null) state.savePct = 75; state.rule ||= "50/30/20"; if (state.solePayer == null) state.solePayer = false;
     state.spending ||= { id: "spend", name: "Spending money", amount: 0, changes: [] };
     state.pay ||= { salary: 0, pensionPct: 0, pensionType: "Salary sacrifice", otherMonthly: 0 };
     const st = { y: +state.start.slice(0, 4), m: +state.start.slice(5, 7) };

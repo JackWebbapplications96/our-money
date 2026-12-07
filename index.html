@@ -115,6 +115,18 @@
     </div>
   </div>
 
+  <section class="card insights" aria-labelledby="hIns">
+    <div class="card-head"><h2 id="hIns">Insights for <span id="insMonth">November</span></h2>
+      <label class="pct">Rule <select id="ruleSel"><option>50/30/20</option><option>60/20/20</option><option>70/20/10</option></select></label>
+    </div>
+    <p class="hint">Needs, wants and savings as a share of your money in. Tap a bill to change whether it counts as a need, want or saving.</p>
+    <div class="rulebar-wrap"><div class="rulebar" id="ruleBar"></div><div class="rulemarks" id="ruleMarks"></div></div>
+    <div class="rtiles" id="ruleTiles"></div>
+    <p class="hint" id="ruleNote"></p>
+    <label class="check sole"><input type="checkbox" id="soleToggle"> I pay all the household bills from my pay</label>
+    <div class="sole-box" id="soleBox" hidden></div>
+  </section>
+
   <section class="card goals" aria-labelledby="hGoals">
     <div class="card-head"><h2 id="hGoals">Savings goals</h2>
       <label class="pct">Save <input type="number" id="savePct" min="0" max="100" step="5" aria-label="Percent of left over to save"> % of what's left, keep <span id="bufPct">25%</span> spare</label>
@@ -155,6 +167,7 @@
     <label class="field">Name<input type="text" id="bName" required></label>
     <label class="field">Amount a month (£)<input type="number" id="bAmt" step="0.01" min="0" required></label>
     <label class="field">Category<select id="bCat"></select></label>
+    <label class="field">Counts as (for Insights)<select id="bType"><option value="">Decide from the category</option><option value="need">Need</option><option value="want">Want</option><option value="save">Saving</option></select></label>
     <div class="field">Last payment
       <div class="line2"><select id="bEndMonth" aria-label="Last payment month"></select><select id="bEndYear" aria-label="Last payment year"></select></div>
       <small>The bill stops counting after this month. Leave it as "No end date" if it carries on.</small>
