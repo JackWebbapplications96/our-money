@@ -581,10 +581,17 @@
     btn.disabled = false;
     if (error) { err.textContent = "That email and password didn't match. Check them and try again."; err.hidden = false; }
   });
+  const signOutHooks = [];
+  window.OM = {
+    sb, $, el, gbp, MONTHS,
+    getState: () => state, getSession: () => session, change,
+    spendingMoney: () => { if (!state) return 0; const d = new Date(); return amountFor(state.spending, key(d.getFullYear(), d.getMonth() + 1)); },
+    onSignOut: (fn) => signOutHooks.push(fn),
+  };
   sb.auth.onAuthStateChange((_event, s) => {
     const was = session?.user?.id;
     session = s;
-    if (!s) { state = null; show("login"); return; }
+    if (!s) { state = null; signOutHooks.forEach(f => f()); show("login"); return; }
     if (s.user.id !== was) load();
   });
 })();

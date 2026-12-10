@@ -45,6 +45,10 @@
       <div class="status" id="status">Loading your budget…</div>
     </div>
     <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+    <div class="tabs" role="tablist" aria-label="View">
+      <button role="tab" data-view="budget" aria-selected="true">Budget</button>
+      <button role="tab" data-view="spend" aria-selected="false">Spending</button>
+    </div>
     <div class="monthnav">
       <button id="prev" aria-label="Previous month">‹</button>
       <div class="label" id="monthLabel">November 2026</div>
@@ -54,6 +58,7 @@
     </div>
   </div>
 
+  <div id="budgetView">
   <div class="totals">
     <div class="total in"><span class="k">Money in</span><span class="v num" id="tIn">£0</span><span class="s" id="tInS">Income you count</span></div>
     <div class="total out"><span class="k">Money out</span><span class="v num" id="tOut">£0</span><span class="s" id="tOutS">Bills, spending money and one-offs</span></div>
@@ -158,6 +163,67 @@
       <div class="breakdown" id="payBreakdown"></div>
     </div>
   </details>
+  </div>
+  <div id="spendView" hidden>
+    <section class="card" aria-labelledby="hImp">
+      <div class="card-head"><h2 id="hImp">Bank statements</h2></div>
+      <label class="drop" id="dropZone">
+        <input type="file" id="stmtFile" accept=".pdf,.csv,application/pdf,text/csv" multiple>
+        <b>Add statements</b>
+        <span>Choose or drop PDF or CSV statements. Add as many months as you like, and anything you've already imported is skipped.</span>
+      </label>
+      <p class="hint" id="impMsg">Statements are read on your device. Only the transactions are saved, and only you can see them.</p>
+      <div id="accts" class="accts"></div>
+    </section>
+
+    <div class="card empty-state" id="emptySpend" hidden>
+      <h2>See where your money goes</h2>
+      <p class="hint">Add your last 12 statements. Halifax lets you download them as PDFs, or export transactions as a CSV, from Online Banking. Everything is sorted into categories automatically, and you can fix any that are wrong.</p>
+    </div>
+
+    <div id="spendBody" hidden class="spendbody">
+      <div class="card-head"><h2>Your spending</h2><label class="pct">Show <select id="periodSel" aria-label="Period"></select></label></div>
+      <div class="totals" id="spendTiles"></div>
+
+      <section class="year" aria-labelledby="hSpendM">
+        <div class="card-head"><h2 id="hSpendM">Spent each month</h2><span class="hint" style="margin:0">Tap a month to look at it</span></div>
+        <div class="barwrap"><div class="bars" id="spendBars"></div><div class="budgetline" id="budgetLine" hidden></div></div>
+        <p class="hint">Transfers between your own accounts and money coming in aren't counted as spending.</p>
+      </section>
+
+      <div class="cols two">
+        <section class="card" aria-labelledby="hCats">
+          <div class="card-head"><h2 id="hCats">By category</h2></div>
+          <p class="hint">Tap a category to see its transactions below.</p>
+          <div class="catlist" id="catList"></div>
+        </section>
+        <div style="display:grid; gap:16px; align-content:start;">
+          <section class="card" aria-labelledby="hTop">
+            <div class="card-head"><h2 id="hTop">Where you spend most</h2></div>
+            <div id="topMerch"></div>
+          </section>
+          <section class="card" id="bigBox" aria-labelledby="hBig" hidden>
+            <div class="card-head"><h2 id="hBig">Big purchases</h2></div>
+            <p class="hint">One-off costs like a car can hide your everyday spending. Anything over £2,000 is left out when you import it. Tap to include or leave out.</p>
+            <div id="bigList"></div>
+          </section>
+        </div>
+      </div>
+
+      <section class="card" aria-labelledby="hTx">
+        <div class="card-head"><h2 id="hTx">Transactions</h2><span class="hint" style="margin:0" id="filterInfo"></span></div>
+        <div class="line2 txtools">
+          <input type="search" id="txSearch" placeholder="Search, e.g. Amazon" aria-label="Search transactions">
+          <label class="check"><input type="checkbox" id="showTransfers"> Show transfers and money in</label>
+          <button class="chip" id="clearFilter" hidden>Show all categories</button>
+        </div>
+        <p class="hint">Change a category and it's used for every transaction from that shop. Use ⊘ to leave one out of the totals.</p>
+        <div id="txList" class="txlist"></div>
+        <button class="add" id="moreTx" hidden>Show all</button>
+      </section>
+      <button class="signout" id="wipeTx" style="justify-self:start">Delete all imported transactions</button>
+    </div>
+  </div>
 </div>
 
 </div>
@@ -225,5 +291,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="spending.js"></script>
 </body>
 </html>

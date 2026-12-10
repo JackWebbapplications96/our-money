@@ -13,6 +13,7 @@ A simple household budget you can open on any phone or computer. Pick a month to
 - **Spending money:** your day-to-day allowance, also shown per week.
 - **One-offs:** things that only happen in certain months, either every year or just once.
 - **Left over each month:** a bar for each of the next 12 months, plus 12-month totals. Tap a bar to jump to that month.
+- **Spending tab:** import your bank statements (PDF or CSV) to see what you actually spend. Transactions are sorted into categories automatically, and you can see spending by month against your spending money, by category, and by shop. Change a shop's category once and it's used everywhere. Big one-off purchases over £2,000 are left out of the totals unless you include them.
 - **My salary:** works out take-home pay from your salary and pension, using 2026/27 tax rates for England, Wales and Northern Ireland.
 
 Each signed-in person has their own private budget. Nobody else can read it, not even other accounts in the same Supabase project.
@@ -20,13 +21,16 @@ Each signed-in person has their own private budget. Nobody else can read it, not
 ## One-time setup
 
 1. In Supabase, open **SQL Editor → New query**, paste the contents of [`budget.sql`](budget.sql) and click **Run**.
-2. Turn on GitHub Pages for this repo: **Settings → Pages → Deploy from a branch → main / (root)**.
-3. Open the site, sign in with your Little Doses email and password, then add it to your home screen. On iPhone use **Share → Add to Home Screen**, and in Chrome on Android use **⋮ → Add to Home screen**.
+2. For the Spending tab, run [`transactions.sql`](transactions.sql) the same way.
+3. Turn on GitHub Pages for this repo: **Settings → Pages → Deploy from a branch → main / (root)**.
+4. Open the site, sign in with your Little Doses email and password, then add it to your home screen. On iPhone use **Share → Add to Home Screen**, and in Chrome on Android use **⋮ → Add to Home screen**.
 
 If there's no budget saved yet, the app offers to start a new one.
 
 ## Good to know
 
+- Statements are read in your browser. The PDF itself is never uploaded; only the transactions are saved, and only you can see them.
+- Halifax statements (PDF) and CSV exports from most UK banks are supported. Import each month in one format only, as the same transaction from a PDF and a CSV may not be recognised as a duplicate.
 - Never commit your actual figures to this repo. It's public, and the code doesn't need them because the data lives in Supabase.
 - Supabase pauses free projects after 7 days with no activity. If that happens, press **Restore** in the Supabase dashboard. No data is lost.
 - The tax figures are estimates to help with planning. Check your payslip for the exact amounts.
