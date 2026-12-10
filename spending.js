@@ -6,29 +6,37 @@
   const OM = window.OM;
   const { sb, $, el, gbp, MONTHS } = OM;
 
-  const SPEND_CATS = ["Groceries", "Eating out", "Shopping", "Home & DIY", "Fuel & car", "Bills", "Insurance", "Subscriptions",
-    "Pets", "Health & beauty", "Entertainment", "Travel", "Kids & family", "Gifts", "Cash", "Sent to people", "Charges & interest", "Other"];
-  const NOT_SPENDING = ["Transfers", "Income"];
+  // Every transaction is one of: everyday spending, a bill or regular payment, or not spending.
+  const EVERYDAY = ["Groceries", "Eating out", "Shopping", "Home & DIY", "Fuel & car", "Pets", "Health & beauty", "Entertainment",
+    "Travel", "Kids & family", "Gifts", "Cash", "Sent to people", "Charges & interest", "Other"];
+  const BILLS = ["Mortgage & rent", "Bills", "Insurance", "Subscriptions"];
+  const NOT = ["Transfers", "Card repayments", "Savings & investing", "Income", "Not spending"];
+  const ALL_CATS = [...EVERYDAY, ...BILLS, ...NOT];
+  const KIND = {}; EVERYDAY.forEach(c => KIND[c] = "spend"); BILLS.forEach(c => KIND[c] = "bill"); NOT.forEach(c => KIND[c] = "not");
+  const KIND_LABEL = { spend: "Everyday spending", bill: "Bills and regular payments", not: "Not spending" };
   const BIG = 2000; // purchases this size or more are left out of the totals when imported
-  const ALL_CATS = [...SPEND_CATS, ...NOT_SPENDING];
 
-  // Merchant name keywords → category. First match wins.
+  // Name keywords → category. First match wins.
   const KEYWORDS = [
+    ["Card repayments", ["CREDIT CARD", "BARCLAYCARD", "AMEX", "AMERICAN EXPRESS", "CAPITAL ONE", "MBNA", "VANQUIS", "AQUA CARD", "NEWDAY", "HALIFAX CC", "CC PAYMENT", "TESCO BANK", "VIRGIN MONEY CC", "JAJA", "ZOPA CARD"]],
+    ["Savings & investing", ["TRADING 212", "TRADING212", "VANGUARD", "MONEYBOX", "CHIP ", "PLUM ", "NS&I", "PREMIUM BOND", "FREETRADE", "HARGREAVES", "NUTMEG", "WEALTHIFY", " ISA", "SAVER", "SAVINGS"]],
+    ["Mortgage & rent", ["MORTGAGE", " RENT", "LETTING"]],
+    ["Insurance", ["INSURANCE", "ADMIRAL", "AVIVA", "DIRECT LINE", "LV=", "HASTINGS", "PETPLAN", "LEGAL & GENERAL", "VITALITY"]],
     ["Groceries", ["TESCO", "ASDA", "ALDI", "LIDL", "SAINSBURY", "MORRISON", "CO-OP", "COOP ", "ICELAND", "WAITROSE", "M&S FOOD", "SPAR ", "ONE STOP", "FARMFOODS", "B&M", "HOME BARGAINS", "GATESBY STORES", "OCADO"]],
     ["Eating out", ["MCDONALD", "GREGGS", "COSTA", "STARBUCKS", "KFC", "BURGER KING", "SUBWAY", "DOMINO", "PIZZA", "JUST EAT", "JUSTEAT", "DELIVEROO", "UBER *EATS", "UBER EATS", "FOODHUB", "NANDO", "ELIOR", "BIDVEST NOONAN", "WETHERSPOON", "TOBY CARVERY", "CAFE", "COFFEE", "RESTAURANT", "TAKEAWAY", "CHIPPY", "HOTEL", " PUB", " INN", " BAR "]],
     ["Home & DIY", ["B & Q", "B&Q", "SCREWFIX", "TOOLSTATION", "WICKES", "DUNELM", "IKEA", "HOMEBASE", "WILKO", "THE RANGE"]],
-    ["Shopping", ["AMZN", "AMAZON", "EBAY", "ARGOS", "PAYPAL", "WOWCHER", "ALIPAY", "TEMU", "SHEIN", "NEXT ", "PRIMARK", "ASOS", "CURRYS", "JD SPORTS", "TK MAXX", "SPORTS DIRECT", "SMYTHS", "MOBILE PHONE", "LETTERFEST", "ETSY", "VINTED"]],
+    ["Shopping", ["AMZN", "AMAZON", "EBAY", "ARGOS", "PAYPAL", "WOWCHER", "ALIPAY", "TEMU", "SHEIN", "NEXT ", "PRIMARK", "ASOS", "CURRYS", "JD SPORTS", "TK MAXX", "SPORTS DIRECT", "MOBILE PHONE", "LETTERFEST", "ETSY", "VINTED", "KLARNA", "CLEARPAY"]],
     ["Fuel & car", ["SHELL", "BP ", "ESSO", "TEXACO", "RONTEC", "JET ", "GULF", "MOTO ", "HALFORDS", "PINNACLE CARS", "KWIK FIT", "PARKING", "DVLA", "MOT ", "CAR WASH", "TYRES", "RINGGO", "PAYBYPHONE"]],
-    ["Insurance", ["INSURANCE", "ADMIRAL", "AVIVA", "DIRECT LINE", "LV=", "HASTINGS", "PETPLAN"]],
     ["Pets", ["JOLLYES", "PETS AT HOME", "VET", "PET "]],
     ["Subscriptions", ["APPLE.COM", "SPOTIFY", "NETFLIX", "YOUTUBE", "DISNEY", "PRIME VIDEO", "MEMBER SUB", "PATREON", "XBOX", "PLAYSTATION", "NOW TV", "AUDIBLE", "ICLOUD", "GOOGLE ", "MICROSOFT", "CHATGPT", "OPENAI", "CLAUDE"]],
     ["Health & beauty", ["BOOTS", "SUPERDRUG", "PHARMACY", "DENTAL", "OPTICIAN", "SPECSAVERS", "BARBER", "HAIR", "GYM", "PUREGYM"]],
     ["Entertainment", ["CINEMA", "ODEON", "VUE ", "TICKETMASTER", "STEAM", "NINTENDO", "BET", "LOTTERY"]],
     ["Travel", ["TRAINLINE", "LNER", "NORTHERN", "UBER", "BOLT", "EASYJET", "RYANAIR", "JET2", "BOOKING.COM", "AIRBNB", "PREMIER INN", "TRAVELODGE"]],
-    ["Kids & family", ["MOTHERCARE", "BOOTS BABY", "SMYTHS", "NURSERY", "CHILDCARE"]],
+    ["Kids & family", ["MOTHERCARE", "SMYTHS", "NURSERY", "CHILDCARE"]],
   ];
   const OUT_TYPES = ["DEB", "FPO", "DD", "SO", "CPT", "CHG", "FEE", "MPO", "PAY", "BP"];
   const IN_TYPES = ["FPI", "MPI", "DEP", "BGC", "CR", "COR"];
+  const PAY_TYPES = ["TFR", "FPO", "FPI", "SO", "MPO", "MPI", "BGC", "DEP"];
 
   const merchantKey = (desc) => {
     let d = String(desc || "").toUpperCase();
@@ -36,19 +44,25 @@
     d = d.split(/\s+/).filter(t => !/\d/.test(t)).join(" ").trim();
     return d || String(desc || "").toUpperCase().trim();
   };
-  function autoCategory(t) {
+  // Best guess from the bank's code and the name alone, with the reason.
+  function autoCategory(t) { return guess(t).cat; }
+  function guess(t) {
     const d = " " + String(t.description || "").toUpperCase() + " ";
-    if (t.type === "TFR") return "Transfers";
-    if (t.type === "CPT") return "Cash";
-    if (t.type === "CHG" || t.type === "FEE" || /\bINT\b|INTEREST|OD INT/.test(d)) return "Charges & interest";
-    for (const [cat, words] of KEYWORDS) if (words.some(w => d.includes(w))) return cat;
-    if (t.amount > 0) return "Income";
-    if (t.type === "DD" || t.type === "SO") return "Bills";
-    if (t.type === "FPO" || t.type === "MPO") return "Sent to people";
-    return "Other";
+    if (t.type === "TFR") return { cat: "Transfers", why: "Transfer" };
+    if (t.type === "CPT") return { cat: "Cash", why: "Cash machine" };
+    if (t.type === "CHG" || t.type === "FEE" || /\bINT\b|INTEREST|OD INT/.test(d)) return { cat: "Charges & interest", why: "Bank charge" };
+    for (const [cat, words] of KEYWORDS) if (words.some(w => d.includes(w))) {
+      if (t.amount > 0 && KIND[cat] !== "not") return { cat, why: "Refund" };
+      return { cat, why: KIND[cat] === "not" ? (cat === "Card repayments" ? "Credit card repayment" : cat === "Savings & investing" ? "Paid into savings" : cat) : `Looks like ${cat.toLowerCase()}` };
+    }
+    if (t.amount > 0) return { cat: "Income", why: "Money in" };
+    if (t.type === "DD" || t.type === "SO") return { cat: "Bills", why: t.type === "DD" ? "Direct Debit" : "Standing order" };
+    if (t.type === "FPO" || t.type === "MPO") return { cat: "Sent to people", why: "Payment to a person" };
+    return { cat: "Other", why: "Not sure, so counted as other" };
   }
-  const rules = () => (OM.getState().merchantRules ||= {});
-  const categoryOf = (t) => t.category || rules()[merchantKey(t.description)] || autoCategory(t);
+  const st = () => OM.getState();
+  const rules = () => (st().merchantRules ||= {});
+  const ownNames = () => (st().ownNames ||= []);
 
   // ---------------------------------------------------------------- parsing
   const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
@@ -107,6 +121,8 @@
         rows.push({ date: iso(2000 + +dm[3], MON[dm[2]], +dm[1]), description: desc, type, amt: Math.abs(num(amtO.it.s)), balance: num(balO.it.s), dir });
       }
     }
+    const nm = /Document requested by:\s*(?:Mr|Mrs|Ms|Miss|Dr|Mx)\.?\s+([A-Z][a-z]+)\s+([A-Z][A-Za-z'-]+)/.exec(fullText);
+    const holder = nm ? [nm[1].toUpperCase(), nm[2].toUpperCase()] : null;
     const sc = /Sort Code\s*([\d-]{8})/.exec(fullText), an = /Account Number\s*(\d{6,10})/.exec(fullText);
     const bank = /Halifax/i.test(fullText) ? "Halifax" : /Lloyds/i.test(fullText) ? "Lloyds" : /Bank of Scotland/i.test(fullText) ? "Bank of Scotland" : "Bank";
     if (an) account = `Account ••${an[1].slice(-4)}`; else if (sc) account = `${bank} ${sc[1]}`;
@@ -116,7 +132,7 @@
       if (Math.abs(diff - rows[i].amt) < 0.01) rows[i].dir = 1;
       else if (Math.abs(diff + rows[i].amt) < 0.01) rows[i].dir = -1;
     }
-    return { account: account || "Imported account", rows: rows.map(r => ({ ...r, amount: r.dir === 1 ? r.amt : -r.amt })) };
+    return { account: account || "Imported account", holder, rows: rows.map(r => ({ ...r, amount: r.dir === 1 ? r.amt : -r.amt })) };
   }
 
   function splitCsvLine(line) {
@@ -191,11 +207,15 @@
         else parsed = parseCsv(await f.text());
         if (!parsed.rows.length) { notes.push(`${f.name}: no transactions found`); continue; }
         read += parsed.rows.length;
+        if (parsed.holder) {
+          const [first, last] = parsed.holder, add = [`${first} ${last}`, `${first[0]} ${last}`].filter(n => !ownNames().includes(n));
+          if (add.length) OM.change(() => { ownNames().push(...add); });
+        }
         const seen = {};
         const records = parsed.rows.map(r => {
           const base = [parsed.account, r.date, r.description, r.amount.toFixed(2), r.balance == null ? "" : r.balance.toFixed(2)].join("|");
           seen[base] = (seen[base] || 0) + 1;
-          const big = r.amount <= -BIG && !NOT_SPENDING.includes(autoCategory(r));
+          const big = r.amount <= -BIG && KIND[autoCategory(r)] !== "not";
           return { user_id: uidOf(), fingerprint: `${base}|${seen[base]}`, account: parsed.account, date: r.date, description: r.description, type: r.type, amount: +r.amount.toFixed(2), balance: r.balance, source: f.name.slice(0, 120), ignored: big };
         });
         for (let i = 0; i < records.length; i += 500) {
@@ -209,7 +229,7 @@
       await loadTxs();
       msg.className = "hint ok";
       msg.textContent = `Read ${read} transactions: ${added} new${dupes ? `, ${dupes} already imported` : ""}.`
-        + (bigOut ? ` ${bigOut} purchase${bigOut > 1 ? "s" : ""} over ${gbp(BIG, 0)} ${bigOut > 1 ? "were" : "was"} left out of the totals so ${bigOut > 1 ? "they don't" : "it doesn't"} hide your everyday spending. Change this under Big purchases.` : "")
+        + (bigOut ? ` ${bigOut} purchase${bigOut > 1 ? "s" : ""} over ${gbp(BIG, 0)} ${bigOut > 1 ? "were" : "was"} left out of the totals so ${bigOut > 1 ? "they don't" : "it doesn't"} hide your everyday spending. Change this under Not counted.` : "")
         + (notes.length ? ` ${notes.join(". ")}.` : "");
       period = "12m"; render();
     } catch (e) {
@@ -221,11 +241,48 @@
   }
 
   // ---------------------------------------------------------------- view
-  let period = "12m", filterCat = null, search = "", showAll = false, showTransfers = false;
+  let period = "12m", filterCat = null, filterWhy = null, listKind = "spend", search = "", showAll = false;
   const monthKey = (d) => d.slice(0, 7);
   const label = (k) => `${MONTHS[+k.slice(5, 7) - 1].slice(0, 3)} ${k.slice(2, 4)}`;
   const longLabel = (k) => `${MONTHS[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}`;
-  const isSpend = (t) => !t.ignored && !NOT_SPENDING.includes(categoryOf(t));
+  const fmtD = (d) => new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+  // Work out what each transaction is, and why.
+  let C = new Map();
+  function classifyAll() {
+    C = new Map();
+    const names = ownNames().map(n => n.toUpperCase()).filter(Boolean);
+    const billNames = (st().bills || []).map(b => b.name.toUpperCase().trim()).filter(n => n.length >= 2);
+    // Money that leaves one of your accounts and arrives in another within 3 days.
+    const pairs = new Set();
+    const ins = txs.filter(t => t.amount > 0);
+    txs.filter(t => t.amount < 0).forEach(o => {
+      const m = ins.find(i => !pairs.has(i.id) && i.account !== o.account && Math.abs(i.amount + o.amount) < 0.005
+        && Math.abs(new Date(i.date) - new Date(o.date)) <= 3 * 864e5);
+      if (m) { pairs.add(o.id); pairs.add(m.id); }
+    });
+    txs.forEach(t => {
+      const d = " " + t.description.toUpperCase() + " ";
+      let cat, why, chosen = false;
+      const rule = t.category || rules()[merchantKey(t.description)];
+      if (rule) { cat = rule; why = t.category ? "You chose this" : "Your choice for this shop"; chosen = true; }
+      else if (pairs.has(t.id)) { cat = "Transfers"; why = "Matches a payment in your other account"; }
+      else if (names.some(n => d.includes(" " + n + " ") || d.includes(" " + n)) && (PAY_TYPES.includes(t.type) || !t.type)) { cat = "Transfers"; why = "Moved between your own accounts"; }
+      else {
+        ({ cat, why } = guess(t));
+        if ((t.type === "DD" || t.type === "SO") && KIND[cat] !== "not") {
+          const b = billNames.find(n => new RegExp(`(^|[^A-Z])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Z]|$)`).test(d));
+          if (b) { cat = KIND[cat] === "bill" ? cat : "Bills"; why = `Matches your ${b[0] + b.slice(1).toLowerCase()} bill`; }
+        }
+      }
+      let kind = KIND[cat] || "spend";
+      if (t.ignored) { why = t.amount <= -BIG ? "Big purchase, left out" : "You left it out"; kind = "not"; }
+      C.set(t.id, { cat, kind, why, chosen, left: !!t.ignored });
+    });
+  }
+  const info = (t) => C.get(t.id);
+  // Spending in a category: money out minus refunds.
+  const spent = (list) => list.reduce((s, t) => s - t.amount, 0);
 
   function monthsWindow() {
     if (!txs.length) return [];
@@ -249,13 +306,13 @@
     }
     $("spendBody").hidden = !txs.length;
     $("emptySpend").hidden = !!txs.length;
-    // accounts covered
     const accts = {};
     txs.forEach(t => { const a = accts[t.account] ||= { n: 0, from: t.date, to: t.date }; a.n++; if (t.date < a.from) a.from = t.date; if (t.date > a.to) a.to = t.date; });
     const ac = $("accts"); ac.innerHTML = "";
-    const fmtD = (d) => new Date(d + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
     Object.entries(accts).forEach(([a, v]) => ac.appendChild(el("div", "acct", `${a}: ${fmtD(v.from)} to ${fmtD(v.to)}, ${v.n} transactions`)));
     if (!txs.length) return;
+    classifyAll();
+    if (document.activeElement !== $("ownNames")) $("ownNames").value = ownNames().join(", ");
 
     const months = monthsWindow();
     const ps = $("periodSel"), prev = period; ps.innerHTML = "";
@@ -265,29 +322,28 @@
 
     const inPeriod = (t) => period === "12m" ? months.includes(monthKey(t.date)) : monthKey(t.date) === period;
     const P = txs.filter(inPeriod);
-    const spendTx = P.filter(isSpend);
-    const total = spendTx.reduce((s, t) => s - t.amount, 0);
+    const of = (k) => P.filter(t => info(t).kind === k);
+    const E = of("spend"), B = of("bill"), N = P.filter(t => info(t).kind === "not" && t.amount < 0);
     const nMonths = period === "12m" ? months.length : 1;
     const budget = OM.spendingMoney();
-    // category totals
-    const byCat = {}; spendTx.forEach(t => { const c = categoryOf(t); byCat[c] = (byCat[c] || 0) - t.amount; });
-    const cats = Object.entries(byCat).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]);
+    const eTot = spent(E), bTot = spent(B), nTot = spent(N);
+
     // tiles
     const tiles = $("spendTiles"); tiles.innerHTML = "";
-    const tile = (k, v, s, cls) => { const d = el("div", "total " + (cls || "")); d.append(el("span", "k", k), el("span", "v num", v), el("span", "s", s)); tiles.appendChild(d); };
-    tile(period === "12m" ? `Spent, ${nMonths} months` : `Spent in ${longLabel(period)}`, gbp(total, 0), `${spendTx.length} payments`, "out");
-    tile("Average a month", gbp(total / nMonths, 0), budget ? `Your spending money is ${gbp(budget, 0)}` : "Across the months shown", "");
-    const avg = total / nMonths, over = avg - budget;
-    tile(budget ? (over > 0 ? "Over spending money" : "Under spending money") : "Biggest category", budget ? gbp(Math.abs(over), 0) : (cats[0] ? cats[0][0] : "-"),
-      budget ? (over > 0 ? "a month on average" : "a month on average to spare") : (cats[0] ? gbp(cats[0][1], 0) : ""), budget ? (over > 0 ? "left neg" : "left") : "");
+    const tile = (k, v, sub, cls) => { const d = el("div", "total " + (cls || "")); d.append(el("span", "k", k), el("span", "v num", v), el("span", "s", sub)); tiles.appendChild(d); };
+    const per = (v) => period === "12m" ? `${gbp(v / nMonths, 0)} a month on average` : "";
+    const over = eTot / nMonths - budget;
+    tile("Everyday spending", gbp(eTot, 0), budget ? `${per(eTot) || "This month"} · ${over > 0 ? `${gbp(over, 0)} over` : `${gbp(-over, 0)} under`} your ${gbp(budget, 0)}` : per(eTot), over > 0 && budget ? "out" : "in");
+    tile("Bills and regular payments", gbp(bTot, 0), per(bTot) || `${B.length} payments`, "");
+    tile("Not counted", gbp(nTot, 0), "Transfers, card repayments, savings and anything you left out", "");
 
-    // monthly bars
+    // monthly everyday spending
     const mb = $("spendBars"); mb.innerHTML = "";
-    const perMonth = months.map(k => txs.filter(t => monthKey(t.date) === k && isSpend(t)).reduce((s, t) => s - t.amount, 0));
+    const perMonth = months.map(k => spent(txs.filter(t => monthKey(t.date) === k && info(t).kind === "spend")));
     const max = Math.max(1, budget, ...perMonth);
     months.forEach((k, i) => {
       const b = el("button", "bar" + (period === k ? " sel" : "") + (budget && perMonth[i] > budget ? " neg" : ""));
-      b.setAttribute("aria-label", `${longLabel(k)}: ${gbp(perMonth[i], 0)} spent`);
+      b.setAttribute("aria-label", `${longLabel(k)}: ${gbp(perMonth[i], 0)} of everyday spending`);
       const f = el("div", "fill"); f.style.height = `${Math.max(2, perMonth[i] / max * 100)}%`;
       b.append(f, el("span", "v", gbp(perMonth[i], 0)), el("span", "m", label(k)));
       b.onclick = () => { period = period === k ? "12m" : k; render(); };
@@ -297,57 +353,76 @@
     if (budget) { line.hidden = false; line.style.bottom = `calc(${budget / max} * (100% - 36px) + 36px)`; line.dataset.label = `Spending money ${gbp(budget, 0)}`; }
     else line.hidden = true;
 
-    // categories
+    // categories, everyday then bills
     const cl = $("catList"); cl.innerHTML = "";
-    const cmax = cats.length ? cats[0][1] : 1;
-    cats.forEach(([c, v]) => {
-      const r = el("button", "catrow" + (filterCat === c ? " on" : ""));
-      r.setAttribute("aria-pressed", filterCat === c ? "true" : "false");
-      const top = el("div", "cattop"); top.append(el("span", null, c), el("b", "num", `${gbp(v, 0)}${period === "12m" ? ` · ${gbp(v / nMonths, 0)}/mo` : ""}`));
-      const bar = el("div", "gbar"); const fill = el("div", "gfill"); fill.style.width = `${v / cmax * 100}%`; bar.appendChild(fill);
-      r.append(top, bar); r.onclick = () => { filterCat = filterCat === c ? null : c; showAll = false; render(); };
-      cl.appendChild(r);
+    [["spend", E], ["bill", B]].forEach(([k, list]) => {
+      const by = {}; list.forEach(t => { const c = info(t).cat; by[c] = (by[c] || 0) - t.amount; });
+      const rows = Object.entries(by).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]);
+      if (!rows.length) return;
+      cl.appendChild(el("div", "cat", `${KIND_LABEL[k]} · ${gbp(spent(list), 0)}`));
+      const cmax = rows[0][1];
+      rows.forEach(([c, v]) => {
+        const r = el("button", "catrow" + (filterCat === c ? " on" : "") + (k === "bill" ? " billrow" : ""));
+        r.setAttribute("aria-pressed", filterCat === c ? "true" : "false");
+        const top = el("div", "cattop"); top.append(el("span", null, c), el("b", "num", `${gbp(v, 0)}${period === "12m" ? ` · ${gbp(v / nMonths, 0)}/mo` : ""}`));
+        const bar = el("div", "gbar"); const fill = el("div", "gfill"); fill.style.width = `${v / cmax * 100}%`; bar.appendChild(fill);
+        r.append(top, bar);
+        r.onclick = () => { filterCat = filterCat === c ? null : c; filterWhy = null; listKind = "all"; showAll = false; render(); $("hTx").scrollIntoView({ behavior: "smooth", block: "start" }); };
+        cl.appendChild(r);
+      });
     });
-    if (!cats.length) cl.appendChild(el("div", "empty", "No spending in this period."));
+    if (!E.length && !B.length) cl.appendChild(el("div", "empty", "No spending in this period."));
 
-    // top merchants
-    const byM = {}; spendTx.forEach(t => { const k = merchantKey(t.description); const m = byM[k] ||= { n: 0, v: 0 }; m.n++; m.v -= t.amount; });
+    // not counted, grouped by reason
+    const nc = $("notList"); nc.innerHTML = "";
+    const byWhy = {};
+    N.forEach(t => { const w = info(t).left ? info(t).why : info(t).cat === "Transfers" ? "Transfers between your accounts" : info(t).cat; const g = byWhy[w] ||= { n: 0, v: 0 }; g.n++; g.v -= t.amount; });
+    Object.entries(byWhy).sort((a, b) => b[1].v - a[1].v).forEach(([w, g]) => {
+      const r = el("button", "srow nrow" + (filterWhy === w ? " on" : ""));
+      const l = el("div"); l.append(el("span", null, w), el("small", null, `${g.n} payment${g.n > 1 ? "s" : ""}`));
+      r.append(l, el("b", "num", gbp(g.v, 0)));
+      r.onclick = () => { filterWhy = filterWhy === w ? null : w; filterCat = null; listKind = "not"; showAll = false; render(); $("hTx").scrollIntoView({ behavior: "smooth", block: "start" }); };
+      nc.appendChild(r);
+    });
+    if (!N.length) nc.appendChild(el("div", "empty", "Nothing left out in this period."));
+
+    // top shops (everyday)
+    const byM = {}; E.forEach(t => { const k = merchantKey(t.description); const m = byM[k] ||= { n: 0, v: 0 }; m.n++; m.v -= t.amount; });
     const tm = $("topMerch"); tm.innerHTML = "";
     Object.entries(byM).sort((a, b) => b[1].v - a[1].v).slice(0, 8).forEach(([k, m]) => {
       const r = el("div", "srow"); const l = el("div"); l.append(el("span", null, k), el("small", null, `${m.n} payment${m.n > 1 ? "s" : ""}`));
       r.append(l, el("b", "num", gbp(m.v, 0))); tm.appendChild(r);
     });
 
-    // big one-off purchases
-    const big = P.filter(t => t.amount <= -500 && !NOT_SPENDING.includes(categoryOf(t))).sort((a, b) => a.amount - b.amount).slice(0, 6);
-    $("bigBox").hidden = !big.length;
-    const bl = $("bigList"); bl.innerHTML = "";
-    big.forEach(t => {
-      const r = el("div", "srow" + (t.ignored ? " off" : ""));
-      const l = el("div"); l.append(el("span", null, t.description), el("small", null, `${fmtD(t.date)} · ${categoryOf(t)}`));
-      const right = el("div", "goal-ctrls"); right.append(el("b", "num", gbp(-t.amount, 0)));
-      const btn = el("button", "chip" + (t.ignored ? "" : " on"), t.ignored ? "Left out" : "Included");
-      btn.onclick = () => setIgnored(t, !t.ignored);
-      right.appendChild(btn); r.append(l, right); bl.appendChild(r);
-    });
-
-    // transactions list
-    $("filterInfo").textContent = filterCat ? `Showing ${filterCat}` : "";
-    $("clearFilter").hidden = !filterCat;
+    // transactions
+    document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", b.dataset.kind === listKind ? "true" : "false"));
+    const filt = filterCat ? `Showing ${filterCat}` : filterWhy ? `Showing: ${filterWhy}` : "";
+    $("filterInfo").textContent = filt; $("clearFilter").hidden = !filt;
     const q = search.trim().toUpperCase();
-    let list = P.filter(t => (showTransfers || filterCat || !NOT_SPENDING.includes(categoryOf(t))) && (!filterCat || categoryOf(t) === filterCat) && (!q || t.description.toUpperCase().includes(q)));
-    list = list.slice().sort((a, b) => b.date.localeCompare(a.date));
+    let list = P.filter(t => {
+      const i = info(t);
+      if (filterCat && i.cat !== filterCat) return false;
+      if (filterWhy) { const w = i.left ? i.why : i.cat === "Transfers" ? "Transfers between your accounts" : i.cat; if (i.kind !== "not" || w !== filterWhy) return false; }
+      if (!filterCat && !filterWhy && listKind !== "all" && i.kind !== listKind) return false;
+      return !q || t.description.toUpperCase().includes(q);
+    }).sort((a, b) => b.date.localeCompare(a.date));
     const tl = $("txList"); tl.innerHTML = "";
     list.slice(0, showAll ? list.length : 60).forEach(t => {
-      const r = el("div", "tx" + (t.ignored ? " off" : ""));
-      const l = el("div", "txd"); l.append(el("span", null, t.description), el("small", null, `${fmtD(t.date)}${t.type ? " · " + t.type : ""}`));
+      const i = info(t);
+      const r = el("div", "tx k-" + i.kind + (t.ignored ? " off" : ""));
+      const l = el("div", "txd"); l.append(el("span", null, t.description));
+      const meta = el("small", null, `${fmtD(t.date)} · `); const why = el("em", "why", i.why); meta.appendChild(why); l.appendChild(meta);
       const sel = document.createElement("select"); sel.className = "txcat"; sel.setAttribute("aria-label", `Category for ${t.description}`);
-      ALL_CATS.forEach(c => sel.appendChild(new Option(c, c))); sel.value = categoryOf(t);
-      sel.onchange = () => setMerchantCategory(t, sel.value);
+      [["Everyday spending", EVERYDAY], ["Bills and regular payments", BILLS], ["Not spending", NOT]].forEach(([g, cats]) => {
+        const og = document.createElement("optgroup"); og.label = g; cats.forEach(c => og.appendChild(new Option(c, c))); sel.appendChild(og);
+      });
+      sel.value = i.cat; sel.onchange = () => setMerchantCategory(t, sel.value);
       const amt = el("span", "num txamt" + (t.amount > 0 ? " pos" : ""), (t.amount > 0 ? "+" : "") + gbp(Math.abs(t.amount)));
-      const ig = el("button", "x", t.ignored ? "↺" : "⊘"); ig.title = t.ignored ? "Include in analysis" : "Leave out of analysis";
-      ig.setAttribute("aria-label", ig.title); ig.onclick = () => setIgnored(t, !t.ignored);
-      r.append(l, sel, amt, ig); tl.appendChild(r);
+      const tog = el("button", "chip" + (t.ignored ? "" : " on"), t.ignored ? "Left out" : "Counted");
+      tog.title = t.ignored ? "Count this again" : "Leave this one out of the totals";
+      tog.onclick = () => setIgnored(t, !t.ignored);
+      if (i.kind === "not" && !t.ignored) { tog.textContent = "Not spending"; tog.className = "chip"; tog.disabled = true; tog.title = "Change the category if this is really spending"; }
+      r.append(l, sel, amt, tog); tl.appendChild(r);
     });
     if (!list.length) tl.appendChild(el("div", "empty", "No transactions match."));
     $("moreTx").hidden = showAll || list.length <= 60;
@@ -356,11 +431,10 @@
 
   function setMerchantCategory(t, cat) {
     const k = merchantKey(t.description);
-    const auto = autoCategory(t);
-    OM.change(() => { if (cat === auto) delete rules()[k]; else rules()[k] = cat; });
-    $("impMsg").className = "hint ok";
     const n = txs.filter(x => merchantKey(x.description) === k).length;
-    $("impMsg").textContent = `${k} set to ${cat}${n > 1 ? ` for all ${n} of its transactions` : ""}.`;
+    OM.change(() => { if (cat === autoCategory(t)) delete rules()[k]; else rules()[k] = cat; });
+    $("impMsg").className = "hint ok";
+    $("impMsg").textContent = `${k} is now ${cat}${n > 1 ? ` for all ${n} of its transactions` : ""}${KIND[cat] === "not" ? ", so it's not counted as spending" : ""}.`;
     render();
   }
   async function setIgnored(t, v) {
@@ -378,8 +452,9 @@
   drop.addEventListener("drop", e => { const fs = [...e.dataTransfer.files].filter(f => /\.(pdf|csv)$/i.test(f.name)); if (fs.length) importFiles(fs); });
   $("periodSel").onchange = (e) => { period = e.target.value; showAll = false; render(); };
   $("txSearch").addEventListener("input", (e) => { search = e.target.value; showAll = false; render(); });
-  $("showTransfers").onchange = (e) => { showTransfers = e.target.checked; render(); };
-  $("clearFilter").onclick = () => { filterCat = null; render(); };
+  document.querySelectorAll("[data-kind]").forEach(b => b.onclick = () => { listKind = b.dataset.kind; filterCat = null; filterWhy = null; showAll = false; render(); });
+  $("clearFilter").onclick = () => { filterCat = null; filterWhy = null; render(); };
+  $("ownNames").addEventListener("change", (e) => { const v = e.target.value.split(",").map(x => x.trim().toUpperCase()).filter(Boolean); OM.change(() => { st().ownNames = v; }); render(); });
   $("moreTx").onclick = () => { showAll = true; render(); };
   $("wipeTx").onclick = async () => {
     if (!confirm("Delete all imported transactions? Your budget isn't affected, and you can import the statements again.")) return;
@@ -400,5 +475,5 @@
   OM.onSignOut(() => { txs = null; loading = null; setView("budget"); });
 
   // exposed for testing
-  window.OMSpending = { parsePdf, parseCsv, autoCategory, merchantKey };
+  window.OMSpending = { parsePdf, parseCsv, autoCategory, merchantKey, info: (id) => C.get(id) };
 })();

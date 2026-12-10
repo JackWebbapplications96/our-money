@@ -271,3 +271,18 @@ select:disabled { opacity: 0.5; }
   .tx .txcat { grid-column: 1 / 2; grid-row: 2; max-width: none; }
   .tabs button { padding: 7px 11px; }
 }
+
+.seg-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg-tabs button { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-weight: 600; font-size: 13.5px; color: var(--muted); }
+.seg-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.nrow { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: transparent; text-align: left; border-radius: 0; }
+.nrow:hover, .nrow.on { background: var(--soft); }
+.ownnames { margin-top: 8px; }
+.ownnames input { background: var(--bg); }
+.why { font-style: normal; color: var(--accent); }
+.tx.k-not .why { color: var(--muted); }
+.tx.k-bill .why { color: var(--warn); }
+.billrow .gfill { background: var(--warn); }
+.tx { grid-template-columns: 1fr auto auto auto; }
+@media (max-width: 560px) { .tx { grid-template-columns: 1fr auto auto; } .tx .txcat { grid-column: 1 / -1; grid-row: 2; } }
+.chip:disabled { cursor: default; opacity: 0.8; }

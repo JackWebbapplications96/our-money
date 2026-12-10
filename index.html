@@ -186,9 +186,9 @@
       <div class="totals" id="spendTiles"></div>
 
       <section class="year" aria-labelledby="hSpendM">
-        <div class="card-head"><h2 id="hSpendM">Spent each month</h2><span class="hint" style="margin:0">Tap a month to look at it</span></div>
+        <div class="card-head"><h2 id="hSpendM">Everyday spending each month</h2><span class="hint" style="margin:0">Tap a month to look at it</span></div>
         <div class="barwrap"><div class="bars" id="spendBars"></div><div class="budgetline" id="budgetLine" hidden></div></div>
-        <p class="hint">Transfers between your own accounts and money coming in aren't counted as spending.</p>
+        <p class="hint">Bills, transfers between your own accounts, card repayments and savings aren't included here.</p>
       </section>
 
       <div class="cols two">
@@ -199,25 +199,33 @@
         </section>
         <div style="display:grid; gap:16px; align-content:start;">
           <section class="card" aria-labelledby="hTop">
-            <div class="card-head"><h2 id="hTop">Where you spend most</h2></div>
+            <div class="card-head"><h2 id="hTop">Where your everyday money goes</h2></div>
             <div id="topMerch"></div>
           </section>
-          <section class="card" id="bigBox" aria-labelledby="hBig" hidden>
-            <div class="card-head"><h2 id="hBig">Big purchases</h2></div>
-            <p class="hint">One-off costs like a car can hide your everyday spending. Anything over £2,000 is left out when you import it. Tap to include or leave out.</p>
-            <div id="bigList"></div>
+          <section class="card" aria-labelledby="hNot">
+            <div class="card-head"><h2 id="hNot">Not counted as spending</h2></div>
+            <p class="hint">Money that left your account but isn't really spending. Tap a line to check what's in it.</p>
+            <div id="notList"></div>
+            <label class="field ownnames">Your names, for spotting money moved between your own accounts
+              <input type="text" id="ownNames" placeholder="e.g. J WEBB, JACK WEBB">
+            </label>
           </section>
         </div>
       </div>
 
       <section class="card" aria-labelledby="hTx">
         <div class="card-head"><h2 id="hTx">Transactions</h2><span class="hint" style="margin:0" id="filterInfo"></span></div>
+        <div class="seg-tabs" role="group" aria-label="Which transactions">
+          <button data-kind="spend" aria-pressed="true">Everyday</button>
+          <button data-kind="bill" aria-pressed="false">Bills</button>
+          <button data-kind="not" aria-pressed="false">Not counted</button>
+          <button data-kind="all" aria-pressed="false">All</button>
+        </div>
         <div class="line2 txtools">
           <input type="search" id="txSearch" placeholder="Search, e.g. Amazon" aria-label="Search transactions">
-          <label class="check"><input type="checkbox" id="showTransfers"> Show transfers and money in</label>
-          <button class="chip" id="clearFilter" hidden>Show all categories</button>
+          <button class="chip" id="clearFilter" hidden>Clear filter</button>
         </div>
-        <p class="hint">Change a category and it's used for every transaction from that shop. Use ⊘ to leave one out of the totals.</p>
+        <p class="hint">Each one shows why it was sorted the way it was. Change the category and it's used for every payment to that shop or person. Tap Counted to leave a single payment out.</p>
         <div id="txList" class="txlist"></div>
         <button class="add" id="moreTx" hidden>Show all</button>
       </section>
