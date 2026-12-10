@@ -293,3 +293,6 @@ select:disabled { opacity: 0.5; }
 .tagchip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 10px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); font-size: 13px; }
 .tagchip .x { width: 24px; height: 24px; }
 .ignoredwrap { margin-top: 6px; }
+.spendhead { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.spendhead .k, .spendhead .s { color: color-mix(in srgb, var(--bg) 72%, transparent); }
+.spendhead .v { font-size: 42px; color: var(--bg); }

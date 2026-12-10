@@ -320,24 +320,41 @@
     classifyAll();
     if (document.activeElement !== $("ownNames")) $("ownNames").value = ownNames().join(", ");
 
-    const months = monthsWindow();
+    const last12 = monthsWindow();
+    const allMonths = [...new Set(txs.map(t => monthKey(t.date)))].sort();
+    const years = [...new Set(allMonths.map(k => k.slice(0, 4)))].sort().reverse();
     const ps = $("periodSel"), prev = period; ps.innerHTML = "";
-    ps.appendChild(new Option(months.length > 1 ? `Last ${months.length} months` : "All", "12m"));
-    months.slice().reverse().forEach(k => ps.appendChild(new Option(longLabel(k), k)));
-    period = [...ps.options].some(o => o.value === prev) ? prev : "12m"; ps.value = period;
+    ps.appendChild(new Option(last12.length > 1 ? `Last ${last12.length} months` : "Latest month", "12m"));
+    if (years.length > 1 || allMonths.length > 12) ps.appendChild(new Option("All time", "all"));
+    years.forEach(y => ps.appendChild(new Option(`${y} (Jan to Dec)`, "y" + y)));
+    const og = document.createElement("optgroup"); og.label = "One month";
+    allMonths.slice().reverse().forEach(k => og.appendChild(new Option(longLabel(k), k))); ps.appendChild(og);
+    period = [...ps.querySelectorAll("option")].some(o => o.value === prev) ? prev : "12m"; ps.value = period;
+    const isMonth = /^\d{4}-\d{2}$/.test(period);
+    const range = period === "12m" ? last12 : period === "all" ? allMonths : period[0] === "y" ? allMonths.filter(k => k.startsWith(period.slice(1))) : [period];
+    // Months shown as bars: the range itself, or the 12 months around a single month.
+    const months = isMonth ? last12.includes(period) ? last12 : allMonths.filter(k => k <= period).slice(-12) : range.slice(-24);
 
-    const inPeriod = (t) => period === "12m" ? months.includes(monthKey(t.date)) : monthKey(t.date) === period;
+    const inPeriod = (t) => range.includes(monthKey(t.date));
     const P = txs.filter(inPeriod);
     const of = (k) => P.filter(t => info(t).kind === k);
     const E = of("spend"), B = of("bill"), N = P.filter(t => info(t).kind === "not" && t.amount < 0);
-    const nMonths = period === "12m" ? months.length : 1;
+    const nMonths = range.length;
     const budget = OM.spendingMoney();
     const eTot = spent(E), bTot = spent(B), nTot = spent(N);
 
     // tiles
     const tiles = $("spendTiles"); tiles.innerHTML = "";
     const tile = (k, v, sub, cls) => { const d = el("div", "total " + (cls || "")); d.append(el("span", "k", k), el("span", "v num", v), el("span", "s", sub)); tiles.appendChild(d); };
-    const per = (v) => period === "12m" ? `${gbp(v / nMonths, 0)} a month on average` : "";
+    const per = (v) => nMonths > 1 ? `${gbp(v / nMonths, 0)} a month on average` : "";
+    // headline: everything you spent in the period
+    const firstD = P.length ? P.reduce((m, t) => t.date < m ? t.date : m, P[0].date) : null;
+    const lastD = P.length ? P.reduce((m, t) => t.date > m ? t.date : m, P[0].date) : null;
+    const pLabel = isMonth ? longLabel(period) : period[0] === "y" ? period.slice(1) : period === "all" ? "all time" : `the last ${nMonths} months`;
+    $("spendHead").innerHTML = "";
+    const hd = $("spendHead");
+    hd.append(el("span", "k", `Total spent, ${pLabel}`), el("span", "v num", gbp(eTot + bTot, 0)),
+      el("span", "s", `${gbp(eTot, 0)} everyday spending + ${gbp(bTot, 0)} bills and regular payments${nMonths > 1 ? ` · ${gbp((eTot + bTot) / nMonths, 0)} a month` : ""}${firstD ? ` · ${fmtD(firstD)} to ${fmtD(lastD)}` : ""}`));
     const over = eTot / nMonths - budget;
     tile("Everyday spending", gbp(eTot, 0), budget ? `${per(eTot) || "This month"} · ${over > 0 ? `${gbp(over, 0)} over` : `${gbp(-over, 0)} under`} your ${gbp(budget, 0)}` : per(eTot), over > 0 && budget ? "out" : "in");
     tile("Bills and regular payments", gbp(bTot, 0), per(bTot) || `${B.length} payments`, "");
@@ -355,6 +372,7 @@
       b.onclick = () => { period = period === k ? "12m" : k; render(); };
       mb.appendChild(b);
     });
+    mb.style.gridTemplateColumns = `repeat(${months.length}, 1fr)`;
     const line = $("budgetLine");
     if (budget) { line.hidden = false; line.style.bottom = `calc(${budget / max} * (100% - 36px) + 36px)`; line.dataset.label = `Spending money ${gbp(budget, 0)}`; }
     else line.hidden = true;
@@ -370,7 +388,7 @@
       rows.forEach(([c, v]) => {
         const r = el("button", "catrow" + (filterCat === c ? " on" : "") + (k === "bill" ? " billrow" : ""));
         r.setAttribute("aria-pressed", filterCat === c ? "true" : "false");
-        const top = el("div", "cattop"); top.append(el("span", null, c), el("b", "num", `${gbp(v, 0)}${period === "12m" ? ` · ${gbp(v / nMonths, 0)}/mo` : ""}`));
+        const top = el("div", "cattop"); top.append(el("span", null, c), el("b", "num", `${gbp(v, 0)}${nMonths > 1 ? ` · ${gbp(v / nMonths, 0)}/mo` : ""}`));
         const bar = el("div", "gbar"); const fill = el("div", "gfill"); fill.style.width = `${v / cmax * 100}%`; bar.appendChild(fill);
         r.append(top, bar);
         r.onclick = () => { filterCat = filterCat === c ? null : c; filterWhy = null; listKind = "all"; showAll = false; render(); $("hTx").scrollIntoView({ behavior: "smooth", block: "start" }); };
