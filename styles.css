@@ -286,3 +286,10 @@ select:disabled { opacity: 0.5; }
 .tx { grid-template-columns: 1fr auto auto auto; }
 @media (max-width: 560px) { .tx { grid-template-columns: 1fr auto auto; } .tx .txcat { grid-column: 1 / -1; grid-row: 2; } }
 .chip:disabled { cursor: default; opacity: 0.8; }
+.txactions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; border-radius: 10px; background: var(--soft); }
+.txactions .btn { padding: 7px 12px; font-size: 13.5px; }
+.txactions .btn.primary { background: var(--accent); color: #fff; }
+.tagchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tagchip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 10px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); font-size: 13px; }
+.tagchip .x { width: 24px; height: 24px; }
+.ignoredwrap { margin-top: 6px; }

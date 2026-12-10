@@ -206,6 +206,10 @@
             <div class="card-head"><h2 id="hNot">Not counted as spending</h2></div>
             <p class="hint">Money that left your account but isn't really spending. Tap a line to check what's in it.</p>
             <div id="notList"></div>
+            <div id="ignoredWrap" class="ignoredwrap" hidden>
+              <div class="cat">Always ignored</div>
+              <div id="ignoredShops" class="tagchips"></div>
+            </div>
             <label class="field ownnames">Your names, for spotting money moved between your own accounts
               <input type="text" id="ownNames" placeholder="e.g. J WEBB, JACK WEBB">
             </label>
@@ -225,7 +229,7 @@
           <input type="search" id="txSearch" placeholder="Search, e.g. Amazon" aria-label="Search transactions">
           <button class="chip" id="clearFilter" hidden>Clear filter</button>
         </div>
-        <p class="hint">Each one shows why it was sorted the way it was. Change the category and it's used for every payment to that shop or person. Tap Counted to leave a single payment out.</p>
+        <p class="hint">Each one shows why it was sorted the way it was. Change the category and it's used for every payment to that shop or person. Tap Counted to leave out a single payment, or to ignore a shop or person completely.</p>
         <div id="txList" class="txlist"></div>
         <button class="add" id="moreTx" hidden>Show all</button>
       </section>

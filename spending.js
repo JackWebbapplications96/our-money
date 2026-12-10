@@ -63,6 +63,7 @@
   const st = () => OM.getState();
   const rules = () => (st().merchantRules ||= {});
   const ownNames = () => (st().ownNames ||= []);
+  const ignoredShops = () => (st().ignoredShops ||= []);
 
   // ---------------------------------------------------------------- parsing
   const MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12 };
@@ -241,6 +242,8 @@
   }
 
   // ---------------------------------------------------------------- view
+  let actionFor = null;
+  const note = (m, bad) => { $("impMsg").className = bad ? "hint bad" : "hint ok"; $("impMsg").textContent = m; };
   let period = "12m", filterCat = null, filterWhy = null, listKind = "spend", search = "", showAll = false;
   const monthKey = (d) => d.slice(0, 7);
   const label = (k) => `${MONTHS[+k.slice(5, 7) - 1].slice(0, 3)} ${k.slice(2, 4)}`;
@@ -276,11 +279,14 @@
         }
       }
       let kind = KIND[cat] || "spend";
+      let shop = false;
       if (t.ignored) { why = t.amount <= -BIG ? "Big purchase, left out" : "You left it out"; kind = "not"; }
-      C.set(t.id, { cat, kind, why, chosen, left: !!t.ignored });
+      else if (ignoredShops().includes(merchantKey(t.description))) { why = "You always ignore this shop or person"; kind = "not"; shop = true; }
+      C.set(t.id, { cat, kind, why, chosen, left: !!t.ignored, shop });
     });
   }
   const info = (t) => C.get(t.id);
+  const groupOf = (i) => i.left ? i.why : i.shop ? "Shops and people you ignore" : i.cat === "Transfers" ? "Transfers between your accounts" : i.cat;
   // Spending in a category: money out minus refunds.
   const spent = (list) => list.reduce((s, t) => s - t.amount, 0);
 
@@ -376,7 +382,7 @@
     // not counted, grouped by reason
     const nc = $("notList"); nc.innerHTML = "";
     const byWhy = {};
-    N.forEach(t => { const w = info(t).left ? info(t).why : info(t).cat === "Transfers" ? "Transfers between your accounts" : info(t).cat; const g = byWhy[w] ||= { n: 0, v: 0 }; g.n++; g.v -= t.amount; });
+    N.forEach(t => { const w = groupOf(info(t)); const g = byWhy[w] ||= { n: 0, v: 0 }; g.n++; g.v -= t.amount; });
     Object.entries(byWhy).sort((a, b) => b[1].v - a[1].v).forEach(([w, g]) => {
       const r = el("button", "srow nrow" + (filterWhy === w ? " on" : ""));
       const l = el("div"); l.append(el("span", null, w), el("small", null, `${g.n} payment${g.n > 1 ? "s" : ""}`));
@@ -385,6 +391,14 @@
       nc.appendChild(r);
     });
     if (!N.length) nc.appendChild(el("div", "empty", "Nothing left out in this period."));
+    const ig = $("ignoredShops"); ig.innerHTML = "";
+    $("ignoredWrap").hidden = !ignoredShops().length;
+    ignoredShops().slice().sort().forEach(k => {
+      const c = el("span", "tagchip"); c.append(el("span", null, k));
+      const x = el("button", "x", "×"); x.setAttribute("aria-label", `Count ${k} again`); x.title = "Count again";
+      x.onclick = () => { OM.change(() => { st().ignoredShops = ignoredShops().filter(z => z !== k); }); note(`${k} is counted again.`); render(); };
+      c.appendChild(x); ig.appendChild(c);
+    });
 
     // top shops (everyday)
     const byM = {}; E.forEach(t => { const k = merchantKey(t.description); const m = byM[k] ||= { n: 0, v: 0 }; m.n++; m.v -= t.amount; });
@@ -402,7 +416,7 @@
     let list = P.filter(t => {
       const i = info(t);
       if (filterCat && i.cat !== filterCat) return false;
-      if (filterWhy) { const w = i.left ? i.why : i.cat === "Transfers" ? "Transfers between your accounts" : i.cat; if (i.kind !== "not" || w !== filterWhy) return false; }
+      if (filterWhy) { if (i.kind !== "not" || groupOf(i) !== filterWhy) return false; }
       if (!filterCat && !filterWhy && listKind !== "all" && i.kind !== listKind) return false;
       return !q || t.description.toUpperCase().includes(q);
     }).sort((a, b) => b.date.localeCompare(a.date));
@@ -418,11 +432,25 @@
       });
       sel.value = i.cat; sel.onchange = () => setMerchantCategory(t, sel.value);
       const amt = el("span", "num txamt" + (t.amount > 0 ? " pos" : ""), (t.amount > 0 ? "+" : "") + gbp(Math.abs(t.amount)));
-      const tog = el("button", "chip" + (t.ignored ? "" : " on"), t.ignored ? "Left out" : "Counted");
-      tog.title = t.ignored ? "Count this again" : "Leave this one out of the totals";
-      tog.onclick = () => setIgnored(t, !t.ignored);
-      if (i.kind === "not" && !t.ignored) { tog.textContent = "Not spending"; tog.className = "chip"; tog.disabled = true; tog.title = "Change the category if this is really spending"; }
-      r.append(l, sel, amt, tog); tl.appendChild(r);
+      const mk = merchantKey(t.description);
+      const tog = el("button", "chip" + (t.ignored || i.shop ? "" : " on"), t.ignored ? "Left out" : i.shop ? "Ignored" : "Counted");
+      tog.setAttribute("aria-expanded", actionFor === t.id ? "true" : "false");
+      tog.onclick = () => { if (t.ignored) setIgnored(t, false); else { actionFor = actionFor === t.id ? null : t.id; render(); } };
+      if (i.kind === "not" && !t.ignored && !i.shop) { tog.textContent = "Not spending"; tog.className = "chip"; tog.disabled = true; tog.title = "Change the category if this is really spending"; }
+      r.append(l, sel, amt, tog);
+      if (actionFor === t.id) {
+        const n = txs.filter(x => merchantKey(x.description) === mk).length;
+        const bar = el("div", "txactions");
+        const act = (label, fn, cls) => { const b = el("button", "btn " + (cls || "ghost"), label); b.onclick = () => { actionFor = null; fn(); }; bar.appendChild(b); };
+        if (i.shop) act(`Count ${mk} again`, () => { OM.change(() => { st().ignoredShops = ignoredShops().filter(z => z !== mk); }); note(`${mk} is counted again.`); render(); }, "primary");
+        else {
+          act("Leave out just this payment", () => setIgnored(t, true), "primary");
+          act(`Always ignore ${mk}${n > 1 ? ` (${n} payments)` : ""}`, () => { OM.change(() => { if (!ignoredShops().includes(mk)) ignoredShops().push(mk); }); note(`Everything from ${mk} is now ignored. Bring it back from the Not counted box.`); render(); }, "primary");
+        }
+        act("Cancel", () => render());
+        r.appendChild(bar);
+      }
+      tl.appendChild(r);
     });
     if (!list.length) tl.appendChild(el("div", "empty", "No transactions match."));
     $("moreTx").hidden = showAll || list.length <= 60;
